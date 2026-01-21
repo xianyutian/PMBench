@@ -293,7 +293,13 @@ def final_curves(config, output_dir, dfs_rw, bw_column='bandwidth_smooth', lat_c
     # y_ticks = [0,250,500,750,1000,1250,1500]
     y_ticks = [i*250 for i in range(int(max_latency_y/250)+1)]
     # x_ticks = [0,5,10,15,20,25,30]
-    x_ticks = [i*5 for i in range(int(1.05*max_bw/5)+1)]
+    if max_bw <= 10:
+        step = 2
+    elif max_bw <=80:
+        step = 5
+    else:
+        step = int(1.05*max_bw/16)
+    x_ticks = [i*step for i in range(math.ceil(1.05*max_bw/step)+1)]
     for ax in [ax_left, ax_right]: 
         # set y
         ax.set_yticks(y_ticks)
@@ -495,7 +501,13 @@ def final_curves_thread_bw(config, filepath, dfs_rw, bw_column='bandwidth_smooth
     plt.gca().set_xticks(x_ticks)
     plt.gca().set_xticklabels([str(i) for i in x_ticks], fontsize=fontSizeMess_label)
 
-    y_ticks = [i*5 for i in range(int(max_y/5)+1)]
+    if max_y <= 10:
+        step = 2
+    elif max_y <=50:
+        step = 5
+    else:
+        step = int(max_y/10)
+    y_ticks = [i*step for i in range(math.ceil(max_y/step)+1)]
     plt.gca().set_yticks(y_ticks)
     plt.gca().set_yticklabels([str(i) for i in y_ticks], fontsize=fontSizeMess_label)
     plt.gca().set_ylim([0, max_y*1.05])
@@ -573,7 +585,13 @@ def final_curves_thread_bw_lsn(config, filepath, dfs_rw, bw_column='bandwidth_me
     plt.gca().set_xticks(x_ticks)
     plt.gca().set_xticklabels([str(i) for i in x_ticks], fontsize=fontSizeMess_label)
 
-    y_ticks = [i*5 for i in range(int(max_y/5)+1)]
+    if max_y <= 10:
+        y_step = 2
+    elif max_y <=50:
+        y_step = 5
+    else:
+        y_step = int(max_y/10)
+    y_ticks = [i*y_step for i in range(math.ceil(max_y/y_step)+1)]
     plt.gca().set_yticks(y_ticks)
     plt.gca().set_yticklabels([str(i) for i in y_ticks], fontsize=fontSizeMess_label)
     plt.gca().set_ylim([0, max_y*1.05])

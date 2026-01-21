@@ -67,10 +67,6 @@ class BandwidthPerfCalculator(Calculator):
         TODO: Handle an existance of both counter types.
 
         """
-        with open('df_before_calculate.txt', 'w') as file:
-        # 将字符串写入文件
-            file.write(df.to_string())
-
         cas_columns = [c for c in df.columns if 'socket0_' in c ]
         insert_columns = [c for c in df.columns if 'INSERTS' in c]
 
