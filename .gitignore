@@ -1,0 +1,8 @@
+/data*/
+*.log
+/runner_log/
+/src/ptr_chase/array.dat
+/src/ptr_chase/arraygen
+/src/ptr_chase_bak/array.dat
+/src/ptr_chase_bak/arraygen
+/src/stream_mpi/build/*

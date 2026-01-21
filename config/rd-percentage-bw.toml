@@ -1,0 +1,73 @@
+[Platform]
+name = "Micron Intel server"
+cpu = "Intel Xeon CPU"
+cpu-freq = 2.4    # GHz; Please modify this value to the one on your own machine to obtain accurate latency results
+motherboard = "Intel xxx"
+mem = "brandname model 4GB"
+mem-type = "DDR"     # DDR or CXL, in upper case; if the mem-bind-numa represents CXL memory, please modify this to 'CXL'
+mem-freq = 2666
+mem-max-channels = 8
+stlb-hit-latency = 7
+
+
+[Experiments]
+stream-core-list = "49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95"
+stream-core-count = 47
+stream-core-count-socket = 47 
+stream-numactl-additional-args = ""
+ptrchase-core = "48"
+ptrchase-numactl-additional-args = ""
+rwratio-min = 0
+rwratio-max = 100
+rwratio-step = 4
+mem-bind-numa="1"
+
+# now supports "bw-lat", "thread-bw", "thread-bw-lsn", "lat-cdf-rw-vary", "lat-cdf-bw-vary", "rd-percentage-bw"; in lower case
+task-type = "rd-percentage-bw"
+
+stream-pauses = [0]
+
+stream-write-mode = "1"   # ["st", "ntst"]
+stream-access-mode = "0"     # ["seq", "pseudo-rand", "fully-rand", "stride"]， corresponds to [0, 1, 2, 3]
+
+# window size of random access when "pseudo-rand" or "fully-rand" access mode; in byte
+stream-random-range = 6400
+
+# stride length of access when "stride" access mode; where "64" means seq access(Read 64 bytes of data at a time)   
+stream-stride-length = 576
+
+point-reps = 1
+bw-meas-reps = 1
+lat-meas-reps = 1
+
+time-stream-stabilize= 5
+time-after-bw = 4
+time-after-stream-termination = 0
+
+[Counters]
+bw-tool = "perf"
+bw-tool-path = "perf"
+bw-tool-cores = "0"
+bw-tool-sample-time = "5s"
+bw-tool-counters="""\
+unc_m_cas_count.rd,\
+unc_m_cas_count.wr,\
+"""
+lat-tool = "perf"
+lat-tool-path = "perf"
+lat-tool-counters = "cycles:u,instructions:u,r2008:u,r1008:u"
+lat-max-bucket = 10000
+
+[Processing]
+smooth-savgol-window-length = 4
+smooth-savgol-polyorder = 3
+
+
+[Benchmarks]
+ptrchase-num-instructions = 100000000
+
+ptrchase-interval = 8
+
+ptrchase-array-size = "1 * 1024 * 1024 * 1024"
+
+ptrchase-output-cdf = "true"

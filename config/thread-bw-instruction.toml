@@ -1,0 +1,72 @@
+[Platform]
+name = "Micron Intel server"
+cpu = "Intel Xeon CPU"
+cpu-freq = 2.1
+motherboard = "Intel xxx"
+mem = "brandname model 4GB"
+mem-type = "CXL"
+mem-freq = 2666
+mem-max-channels = 8
+stlb-hit-latency = 7
+
+
+[Experiments]
+# cxl
+stream-core-list = "49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83"
+# ddr
+stream-core-list = "49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95"
+stream-core-count = 62
+stream-core-count-socket = 31 
+stream-numactl-additional-args = ""
+ptrchase-core = "48"
+ptrchase-numactl-additional-args = ""
+rwratio-min = 0
+rwratio-max = 100
+rwratio-step = 4
+interleave-numa-nodes="1"
+# cxl
+# stream-pauses = [0, 500, 1200,  2000, 2400, 2500, 3000, 4000, 5000, 20000, 50000, 100000, 500000, 1000000]
+
+# ddr
+# stream-pauses = [0, 20, 40, 100, 130, 160, 200, 280, 380, 450,  480, 510, 540, 570, 600, 800, 1000,  3000, 5000, 100000, 1000000]
+stream-pauses = [0, 40, 100, 200, 500, 600, 800, 1200,  2000, 3000, 5000, 50000, 100000, 1000000]
+# stream-pauses = [130, 160, 310, 340]   # 待补充
+# stream-pauses = [10, 20]
+stream-write-mode = "1"   # ["st", "ntst"]
+stream-access-mode = "1"     # ["seq", "pseudo-rand", "fully-rand", "stride"]， corresponds to [0, 1, 2, 3]
+# window size of random access when "pseudo-rand" or "fully-rand" access mode; in byte
+stream-random-range = 6400
+# stride length of access when "stride" access mode; where "64" means seq access(Read 64 bytes of data at a time)   
+stream-stride-length = 640
+
+point-reps = 1
+bw-meas-reps = 3
+lat-meas-reps = 1
+
+time-stream-stabilize= 5
+time-after-bw = 4
+time-after-stream-termination = 0
+
+[Counters]
+bw-tool = "perf"
+bw-tool-path = "perf"
+bw-tool-cores = "0"
+bw-tool-sample-time = "5s"
+bw-tool-counters="""\
+unc_m_cas_count.rd,\
+unc_m_cas_count.wr,\
+"""
+lat-tool = "perf"
+lat-tool-path = "perf"
+lat-tool-counters = "cycles:u,instructions:u,r2008:u,r1008:u"
+
+[Processing]
+smooth-savgol-window-length = 11
+smooth-savgol-polyorder = 3
+
+
+[Benchmarks]
+ptrchase-num-instructions = 100000000            # 这个是真正执行指针追逐的次数
+ptrchase-interval = 8                            # 建议设置成8，比较稳定
+ptrchase-array-size = "1 * 1024 * 1024 * 512"    # 默认是1024*1024*1024 追逐的数组的元素个数
+ptrchase-output-cdf = "false"                      # if true, output the latency distribution instead of the latency statistics
