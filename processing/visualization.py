@@ -501,7 +501,9 @@ def final_curves_thread_bw(config, filepath, dfs_rw, bw_column='bandwidth_smooth
     plt.gca().set_xticks(x_ticks)
     plt.gca().set_xticklabels([str(i) for i in x_ticks], fontsize=fontSizeMess_label)
 
-    if max_y <= 10:
+    if max_y <= 5:
+        y_step = 1
+    elif max_y <= 10:
         step = 2
     elif max_y <=50:
         step = 5
@@ -510,7 +512,7 @@ def final_curves_thread_bw(config, filepath, dfs_rw, bw_column='bandwidth_smooth
     y_ticks = [i*step for i in range(math.ceil(max_y/step)+1)]
     plt.gca().set_yticks(y_ticks)
     plt.gca().set_yticklabels([str(i) for i in y_ticks], fontsize=fontSizeMess_label)
-    plt.gca().set_ylim([0, max_y*1.05])
+    plt.gca().set_ylim([0, y_ticks[-1]])
     
     plt.rcParams['font.size'] = fontSizeMess_title
 
@@ -585,7 +587,9 @@ def final_curves_thread_bw_lsn(config, filepath, dfs_rw, bw_column='bandwidth_me
     plt.gca().set_xticks(x_ticks)
     plt.gca().set_xticklabels([str(i) for i in x_ticks], fontsize=fontSizeMess_label)
 
-    if max_y <= 10:
+    if max_y <= 5:
+        y_step = 1
+    elif max_y <= 10:
         y_step = 2
     elif max_y <=50:
         y_step = 5
@@ -594,7 +598,7 @@ def final_curves_thread_bw_lsn(config, filepath, dfs_rw, bw_column='bandwidth_me
     y_ticks = [i*y_step for i in range(math.ceil(max_y/y_step)+1)]
     plt.gca().set_yticks(y_ticks)
     plt.gca().set_yticklabels([str(i) for i in y_ticks], fontsize=fontSizeMess_label)
-    plt.gca().set_ylim([0, max_y*1.05])
+    plt.gca().set_ylim([0, y_ticks[-1]])
     
     plt.rcParams['font.size'] = fontSizeMess_title
 
@@ -872,7 +876,7 @@ def final_curves_rd_bw(config, filepath, df_bw, bw_column='bandwidth_mean'):
     print(y_ticks)
     plt.gca().set_yticks(y_ticks)
     plt.gca().set_yticklabels([str(i) for i in y_ticks], fontsize=fontSizeMess_label)
-    plt.gca().set_ylim([y_min, y_max])
+    plt.gca().set_ylim([y_min, y_ticks[-1]])
     
     plt.rcParams['font.size'] = fontSizeMess_title
 

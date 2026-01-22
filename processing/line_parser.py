@@ -160,6 +160,22 @@ class BandwidthPerfLineParser(LineParser):
                         # [0.0],\
             else:
                 return None, None, False
+        elif 'PMM' in self.mem_type:
+            if 'Performance' in tokens[0]:
+                return None, None, False
+            elif len(tokens) < 3:
+                return None, None, False
+            elif 'System' in tokens[1] and 'PMM' in tokens[2] and 'Write' in tokens[3]:
+                return ['_'.join(['socket' + str(sock), str(tokens[3])]) for sock in self.used_sockets],\
+                        [float(tokens[5].replace(',',''))],\
+                        True
+            elif 'System' in tokens[1] and 'PMM' in tokens[2] and 'Read' in tokens[3]:
+                return ['_'.join(['socket' + str(sock), str(tokens[3])]) for sock in self.used_sockets],\
+                        [float(tokens[5].replace(',',''))],\
+                        False
+                        # [0.0],\
+            else:
+                return None, None, False
         else:
             return None, None, False
 
