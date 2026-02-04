@@ -179,42 +179,36 @@ def print_stream_values(ax, data_points, original_data_points_curve, config):
 
 def set_crossbar(fig):
     # 调整图形顶部空间
-    fig.subplots_adjust(top=0.80)   # 主图在竖直方向上的占比
+    fig.subplots_adjust(top=0.85)   # 主图在竖直方向上的占比
 
     # 定义颜色条位置和长度参数
     colorbar_length = 0.3  # 颜色条长度（占图形宽度的比例）
     colorbar_left = (1 - colorbar_length) / 2 + 0.02 # 居中计算
     colorbar_height = 0.03
-    vertical_spacing = 0.01
 
     # 上部颜色条：平均延迟（蓝色系，从浅到深）
-    cax_avg = fig.add_axes([colorbar_left, 0.91, colorbar_length, colorbar_height])
+    cax_avg = fig.add_axes([colorbar_left, 0.86, colorbar_length, colorbar_height])
     # 使用Blues颜色映射（从深蓝到浅蓝）
-    cmap_avg = matplotlib.cm.get_cmap('Blues')  # '_r' 表示反转
+    cmap_avg = matplotlib.cm.get_cmap('coolwarm')  # '_r' 表示反转
     fig.colorbar(matplotlib.cm.ScalarMappable(norm=matplotlib.colors.Normalize(0.2, 1), cmap=cmap_avg),
                 cax=cax_avg, orientation='horizontal').set_ticks([])
 
     # 下部颜色条：尾延迟（红色系，从浅到深）
-    cax_tail = fig.add_axes([colorbar_left, 0.86, colorbar_length, colorbar_height])
+    # cax_tail = fig.add_axes([colorbar_left, 0.86, colorbar_length, colorbar_height])
     # 使用Reds颜色映射（从深红到浅红）
-    cmap_tail = matplotlib.cm.get_cmap('Reds')  # '_r' 表示反转
-    fig.colorbar(matplotlib.cm.ScalarMappable(norm=matplotlib.colors.Normalize(0.2, 1), cmap=cmap_tail),
-                cax=cax_tail, orientation='horizontal').set_ticks([])
+    # cmap_tail = matplotlib.cm.get_cmap('Reds')  # '_r' 表示反转
+    # fig.colorbar(matplotlib.cm.ScalarMappable(norm=matplotlib.colors.Normalize(0.2, 1), cmap=cmap_tail),
+    #             cax=cax_tail, orientation='horizontal').set_ticks([])
 
     # 添加文字标签
-    def add_colorbar_labels(cax, left_text, right_text):
-        cax.text(-0.05, 0.5, left_text, transform=cax.transAxes,
-                va='center', ha='right', fontsize=fontSizeMess_colorbar)
-        cax.text(1.05, 0.5, right_text, transform=cax.transAxes,
-                va='center', ha='left', fontsize=fontSizeMess_colorbar)
-        # 隐藏边框和刻度
-        for spine in cax.spines.values():
-            spine.set_visible(False)
-        cax.tick_params(bottom=False, labelbottom=False)
-
-    # 为两个颜色条添加文字
-    add_colorbar_labels(cax_avg, 'Avg Lat    Rd:Wr=0:100', 'Rd:Wr=100:0')
-    add_colorbar_labels(cax_tail, 'Tail Lat    Rd:Wr=0:100', 'Rd:Wr=100:0')
+    cax_avg.text(-0.05, 0.5, 'Rd:Wr=0:100', transform=cax_avg.transAxes,
+            va='center', ha='right', fontsize=fontSizeMess_colorbar)
+    cax_avg.text(1.05, 0.5, 'Rd:Wr=100:0', transform=cax_avg.transAxes,
+            va='center', ha='left', fontsize=fontSizeMess_colorbar)
+    # 隐藏边框和刻度
+    for spine in cax_avg.spines.values():
+        spine.set_visible(False)
+    cax_avg.tick_params(bottom=False, labelbottom=False)
 
 
 def final_curves(config, output_dir, dfs_rw, bw_column='bandwidth_smooth', lat_column='latency_smooth', tail_lat_column='p99_latency_mean', lat_unit='cycles', show_metric=False, original_data_points=None):
@@ -357,8 +351,8 @@ def final_curves(config, output_dir, dfs_rw, bw_column='bandwidth_smooth', lat_c
         hll_index = len(x)-1-hll_index
         hlt_index = len(x)-1-hlt_index
         # 画图
-        ax_left.plot(x, y, color=calculate_color(rw), linewidth=1, label=f'rw:{rw}')
-        ax_right.plot(x, tail_y, color=calculate_color(rw, 'Reds'), linewidth=1, label=f'rw:{rw}')
+        ax_left.plot(x, y, color=calculate_color_two_parts(rw), linewidth=1, label=f'rw:{rw}')
+        ax_right.plot(x, tail_y, color=calculate_color_two_parts(rw), linewidth=1, label=f'rw:{rw}')
 
         # 显示4个指标 如果 show_metric==True
         if show_metric:
@@ -448,8 +442,20 @@ def final_curves(config, output_dir, dfs_rw, bw_column='bandwidth_smooth', lat_c
                 linewidth=0.5),
             clip_on=False
             )
+    # avg lat, tail lat的标注
+    fig.text(x=0.11, y=0.875, 
+            s='Avg Lat',
+            ha='left', va='center',
+            fontsize=fontSizeMess_title-10,
+            )
 
-    fig.savefig(os.path.join(output_dir, 'bandwidth-latency.pdf'), bbox_inches='tight',pad_inches=0.0)
+    fig.text(x=0.82, y=0.875, 
+            s='Tail Lat',
+            ha='left', va='center',
+            fontsize=fontSizeMess_title-10,
+            )
+    
+    fig.savefig(os.path.join(output_dir, 'bandwidth-latency.pdf'), bbox_inches='tight',pad_inches=0.1)
 
     # fig_plotly = tls.mpl_to_plotly(fig)
 
