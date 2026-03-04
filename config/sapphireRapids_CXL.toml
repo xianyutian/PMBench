@@ -4,7 +4,7 @@ cpu = "Intel Xeon CPU"
 cpu-freq = 2.4    # GHz; Please modify this value to the one on your own machine to obtain accurate latency results
 motherboard = "Intel xxx"
 mem = "brandname model 4GB"
-mem-type = "DDR"     # DDR or CXL or PMM, in upper case; if the mem-bind-numa represents CXL memory, please modify this to 'CXL'
+mem-type = "CXL"     # DDR or CXL or PMM, in upper case; if the mem-bind-numa represents CXL memory, please modify this to 'CXL'
 mem-freq = 2666
 mem-max-channels = 8
 stlb-hit-latency = 7
@@ -19,18 +19,18 @@ stream-numactl-additional-args = ""
 ptrchase-core = "48"
 ptrchase-numactl-additional-args = ""
 rwratio-min = 0
-rwratio-max = 100
-rwratio-step = 4
-mem-bind-numa="1"
+rwratio-max = 0
+rwratio-step = 100
+mem-bind-numa="2"
 
 # now supports "bw-lat", "thread-bw", "thread-bw-lsn", "lat-cdf-rw-vary", "lat-cdf-bw-vary", "rd-percentage-bw"; in lower case
-task-type = "bw-lat"
+task-type = "thread-bw"
 
-stream-pauses = [0, 500, 1200,  2000, 2400, 2500, 3000, 4000, 5000, 20000, 50000, 100000, 500000, 1000000]
-# stream-pauses = [0]
+# stream-pauses = [0, 500, 1200,  2000, 2400, 2500, 3000, 4000, 5000, 20000, 50000, 100000, 500000, 1000000]
+stream-pauses = [0]
 
-stream-write-mode = "1"   # ["st", "ntst"]
-stream-access-mode = "0"     # ["seq", "pseudo-rand", "fully-rand", "stride"]， corresponds to [0, 1, 2, 3]
+stream-write-mode = "2"   # ["store", "ntstore", "store+clwb", "store+flush", "store+flushopt"]
+stream-access-mode = "2"     # ["seq", "pseudo-rand", "fully-rand", "stride"]， corresponds to [0, 1, 2, 3]
 
 # window size of random access when "pseudo-rand" or "fully-rand" access mode; in byte
 stream-random-range = 6400

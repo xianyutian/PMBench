@@ -46,8 +46,12 @@
 # include <stdint.h>
 # include "utils_seq.h"
 # include "utils_seq_ntst.h"
+# include "utils_seq_clwb.h"
+# include "utils_seq_flush.h"
+# include "utils_seq_flushopt.h"
 # include "utils_rand.h"
 # include "utils_stride.h"
+# include "utils_instr.h"
 /*-----------------------------------------------------------------------
  * The benchmark is based on the modified STREAM benchmark
  * (original STREAM benchmark: http://www.cs.virginia.edu/stream/).
@@ -128,6 +132,7 @@ enum ACCESS_MODE {
     STRIDE
 };
 
+
 // Some compilers require an extra keyword to recognize the "restrict" qualifier.
 double * __restrict a, * __restrict b;
 ssize_t array_elements, array_bytes, array_alignment;
@@ -135,7 +140,7 @@ ssize_t array_elements, array_bytes, array_alignment;
 char *usage = "\n[-r <read_ratio>]\n"
               "[-p <pause>]\n"
               "[-m <access mode>, where 0,1,2,3 correspond to 'seq', 'pseudo_rand', 'fully_rand', 'stride' repectively]\n"
-              "[-w <write mode>,where 0,1 correspond to 'store', 'nt-store' respectively]\n"
+              "[-w <write mode>,where 0,1,2 correspond to 'store', 'nt-store', 'store+flush' respectively]\n"
               "[-n <random access range of rand access mode>]\n"
               "[-s <stride length of stride access mode>]\n";
 
@@ -145,11 +150,11 @@ void (*STREAM_copy_rw)(double *a_array, double *b_array,
 // void (*STREAM_rand_copy_rw)(double *a_array, double *b_array,
 //                         ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range) = NULL;
 
-void* (*STREAM_fullyrand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, bool is_nt_store) = NULL;
+void* (*STREAM_fullyrand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_type) = NULL;
 
-void* (*STREAM_stride_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *stride_length, bool is_nt_store) = NULL;
+void* (*STREAM_stride_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *stride_length, enum WRITE_MODE write_type) = NULL;
 
-void* (*STREAM_pseudorand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, bool is_nt_store) = NULL;
+void* (*STREAM_pseudorand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_type) = NULL;
 #ifdef _OPENMP
     extern int omp_get_num_threads();
 #endif
@@ -158,23 +163,11 @@ int main(int argc, char *argv[])
 {
     int BytesPerWord, k, rd_percentage = 50, opt;
     ssize_t j;
-    int rc, numranks, myrank, pause = 0;
+    int pause = 0;
     enum ACCESS_MODE access_mode=SEQ;
-    bool is_nt_store = false;
+    enum WRITE_MODE write_mode=STORE;
     int rand_range = 6400;     //default
     int stride_length = 128;  //defalut
-    numranks = 62;
-    /* --- SETUP --- call MPI_Init() before anything else! --- */
-    // rc = MPI_Init(NULL, NULL);
-    // if (rc != MPI_SUCCESS)
-    // {
-    //     printf("ERROR: MPI Initialization failed with return code %d\n",rc);
-    //     exit(1);
-    // }
-
-    // if either of these fail there is something really screwed up!
-    // MPI_Comm_size(MPI_COMM_WORLD, &numranks);
-    // MPI_Comm_rank(MPI_COMM_WORLD, &myrank);
 
     // Command line parsing
     while (( opt = getopt(argc, argv, "r:p:m:w:n:s:")) != -1)
@@ -185,9 +178,7 @@ int main(int argc, char *argv[])
                 rd_percentage = atoi(optarg);
                 if (rd_percentage < 0 || rd_percentage > 100 || rd_percentage % 2 == 1)
                 {
-                    // if (myrank == 0)
-                    printf("ERROR: RD ratio has to be even number between 50 and 100.\n");
-                    // MPI_Finalize();
+                    printf("ERROR: RD ratio has to be even number between 0 and 100.\n");
                     exit(-1);
                 }
                 break;
@@ -195,9 +186,7 @@ int main(int argc, char *argv[])
                 pause = atoi(optarg);
                 if (pause < 0)
                 {
-                    // if (myrank == 0)
                     printf("ERROR: Pause has to be a non-negative number.\n");
-                    // MPI_Finalize();
                     exit(-1);
                 }
                 break;
@@ -210,12 +199,10 @@ int main(int argc, char *argv[])
                 }
                 break;
             case 'w':
-                int write_mode = atoi(optarg);
-                is_nt_store = write_mode;
-                if (write_mode!=0 && write_mode!=1)
+                write_mode = atoi(optarg);
+                if (write_mode<0 || write_mode>4)
                 {
                     printf("Warning: Write mode invalid, use the default store mode\n");
-                    is_nt_store=false;
                 }
                 break;
             case 'n':
@@ -264,7 +251,7 @@ int main(int argc, char *argv[])
     // Assigning the right asm function based on the RD ratio
     if (access_mode==SEQ)
     {
-        if (!is_nt_store)
+        if (write_mode==STORE)
         {
             switch(rd_percentage)
             {
@@ -425,7 +412,7 @@ int main(int argc, char *argv[])
                     STREAM_copy_rw = &STREAM_copy_50;
             }
         }
-        else
+        else if (write_mode==NT_STORE)
         {
             switch(rd_percentage)
             {
@@ -586,7 +573,489 @@ int main(int argc, char *argv[])
                     STREAM_copy_rw = &STREAM_copy_50_ntst;
             }
         }
-        
+        else if (write_mode==STORE_CLWB)
+        {
+            switch(rd_percentage)
+            {
+                case 0:
+                    STREAM_copy_rw = &STREAM_copy_0_clwb;
+                    break;
+                case 2:
+                    STREAM_copy_rw = &STREAM_copy_2_clwb;
+                    break;
+                case 4:
+                    STREAM_copy_rw = &STREAM_copy_4_clwb;
+                    break;
+                case 6:
+                    STREAM_copy_rw = &STREAM_copy_6_clwb;
+                    break;
+                case 8:
+                    STREAM_copy_rw = &STREAM_copy_8_clwb;
+                    break;
+                case 10:
+                    STREAM_copy_rw = &STREAM_copy_10_clwb;
+                    break;
+                case 12:
+                    STREAM_copy_rw = &STREAM_copy_12_clwb;
+                    break;
+                case 14:
+                    STREAM_copy_rw = &STREAM_copy_14_clwb;
+                    break;
+                case 16:
+                    STREAM_copy_rw = &STREAM_copy_16_clwb;
+                    break;
+                case 18:
+                    STREAM_copy_rw = &STREAM_copy_18_clwb;
+                    break;
+                case 20:
+                    STREAM_copy_rw = &STREAM_copy_20_clwb;
+                    break;
+                case 22:
+                    STREAM_copy_rw = &STREAM_copy_22_clwb;
+                    break;
+                case 24:
+                    STREAM_copy_rw = &STREAM_copy_24_clwb;
+                    break;
+                case 26:
+                    STREAM_copy_rw = &STREAM_copy_26_clwb;
+                    break;
+                case 28:
+                    STREAM_copy_rw = &STREAM_copy_28_clwb;
+                    break;
+                case 30:
+                    STREAM_copy_rw = &STREAM_copy_30_clwb;
+                    break;
+                case 32:
+                    STREAM_copy_rw = &STREAM_copy_32_clwb;
+                    break;
+                case 34:
+                    STREAM_copy_rw = &STREAM_copy_34_clwb;
+                    break;
+                case 36:
+                    STREAM_copy_rw = &STREAM_copy_36_clwb;
+                    break;
+                case 38:
+                    STREAM_copy_rw = &STREAM_copy_38_clwb;
+                    break;
+                case 40:
+                    STREAM_copy_rw = &STREAM_copy_40_clwb;
+                    break;
+                case 42:
+                    STREAM_copy_rw = &STREAM_copy_42_clwb;
+                    break;
+                case 44:
+                    STREAM_copy_rw = &STREAM_copy_44_clwb;
+                    break;
+                case 46:
+                    STREAM_copy_rw = &STREAM_copy_46_clwb;
+                    break;
+                case 48:
+                    STREAM_copy_rw = &STREAM_copy_48_clwb;
+                    break;
+                case 50:
+                    STREAM_copy_rw = &STREAM_copy_50_clwb;
+                    break;
+                case 52:
+                    STREAM_copy_rw = &STREAM_copy_52_clwb;
+                    break;
+                case 54:
+                    STREAM_copy_rw = &STREAM_copy_54_clwb;
+                    break;
+                case 56:
+                    STREAM_copy_rw = &STREAM_copy_56_clwb;
+                    break;
+                case 58:
+                    STREAM_copy_rw = &STREAM_copy_58_clwb;
+                    break;
+                case 60:
+                    STREAM_copy_rw = &STREAM_copy_60_clwb;
+                    break;
+                case 62:
+                    STREAM_copy_rw = &STREAM_copy_62_clwb;
+                    break;
+                case 64:
+                    STREAM_copy_rw = &STREAM_copy_64_clwb;
+                    break;
+                case 66:
+                    STREAM_copy_rw = &STREAM_copy_66_clwb;
+                    break;
+                case 68:
+                    STREAM_copy_rw = &STREAM_copy_68_clwb;
+                    break;
+                case 70:
+                    STREAM_copy_rw = &STREAM_copy_70_clwb;
+                    break;
+                case 72:
+                    STREAM_copy_rw = &STREAM_copy_72_clwb;
+                    break;
+                case 74:
+                    STREAM_copy_rw = &STREAM_copy_74_clwb;
+                    break;
+                case 76:
+                    STREAM_copy_rw = &STREAM_copy_76_clwb;
+                    break;
+                case 78:
+                    STREAM_copy_rw = &STREAM_copy_78_clwb;
+                    break;
+                case 80:
+                    STREAM_copy_rw = &STREAM_copy_80_clwb;
+                    break;
+                case 82:
+                    STREAM_copy_rw = &STREAM_copy_82_clwb;
+                    break;
+                case 84:
+                    STREAM_copy_rw = &STREAM_copy_84_clwb;
+                    break;
+                case 86:
+                    STREAM_copy_rw = &STREAM_copy_86_clwb;
+                    break;
+                case 88:
+                    STREAM_copy_rw = &STREAM_copy_88_clwb;
+                    break;
+                case 90:
+                    STREAM_copy_rw = &STREAM_copy_90_clwb;
+                    break;
+                case 92:
+                    STREAM_copy_rw = &STREAM_copy_92_clwb;
+                    break;
+                case 94:
+                    STREAM_copy_rw = &STREAM_copy_94_clwb;
+                    break;
+                case 96:
+                    STREAM_copy_rw = &STREAM_copy_96_clwb;
+                    break;
+                case 98:
+                    STREAM_copy_rw = &STREAM_copy_98_clwb;
+                    break;
+                case 100:
+                    STREAM_copy_rw = &STREAM_copy_100_clwb;
+                    break;
+                default:
+                    STREAM_copy_rw = &STREAM_copy_50_clwb;
+            }
+        }
+        else if (write_mode==STORE_FLUSH)
+        {
+            switch(rd_percentage)
+            {
+                case 0:
+                    STREAM_copy_rw = &STREAM_copy_0_flush;
+                    break;
+                case 2:
+                    STREAM_copy_rw = &STREAM_copy_2_flush;
+                    break;
+                case 4:
+                    STREAM_copy_rw = &STREAM_copy_4_flush;
+                    break;
+                case 6:
+                    STREAM_copy_rw = &STREAM_copy_6_flush;
+                    break;
+                case 8:
+                    STREAM_copy_rw = &STREAM_copy_8_flush;
+                    break;
+                case 10:
+                    STREAM_copy_rw = &STREAM_copy_10_flush;
+                    break;
+                case 12:
+                    STREAM_copy_rw = &STREAM_copy_12_flush;
+                    break;
+                case 14:
+                    STREAM_copy_rw = &STREAM_copy_14_flush;
+                    break;
+                case 16:
+                    STREAM_copy_rw = &STREAM_copy_16_flush;
+                    break;
+                case 18:
+                    STREAM_copy_rw = &STREAM_copy_18_flush;
+                    break;
+                case 20:
+                    STREAM_copy_rw = &STREAM_copy_20_flush;
+                    break;
+                case 22:
+                    STREAM_copy_rw = &STREAM_copy_22_flush;
+                    break;
+                case 24:
+                    STREAM_copy_rw = &STREAM_copy_24_flush;
+                    break;
+                case 26:
+                    STREAM_copy_rw = &STREAM_copy_26_flush;
+                    break;
+                case 28:
+                    STREAM_copy_rw = &STREAM_copy_28_flush;
+                    break;
+                case 30:
+                    STREAM_copy_rw = &STREAM_copy_30_flush;
+                    break;
+                case 32:
+                    STREAM_copy_rw = &STREAM_copy_32_flush;
+                    break;
+                case 34:
+                    STREAM_copy_rw = &STREAM_copy_34_flush;
+                    break;
+                case 36:
+                    STREAM_copy_rw = &STREAM_copy_36_flush;
+                    break;
+                case 38:
+                    STREAM_copy_rw = &STREAM_copy_38_flush;
+                    break;
+                case 40:
+                    STREAM_copy_rw = &STREAM_copy_40_flush;
+                    break;
+                case 42:
+                    STREAM_copy_rw = &STREAM_copy_42_flush;
+                    break;
+                case 44:
+                    STREAM_copy_rw = &STREAM_copy_44_flush;
+                    break;
+                case 46:
+                    STREAM_copy_rw = &STREAM_copy_46_flush;
+                    break;
+                case 48:
+                    STREAM_copy_rw = &STREAM_copy_48_flush;
+                    break;
+                case 50:
+                    STREAM_copy_rw = &STREAM_copy_50_flush;
+                    break;
+                case 52:
+                    STREAM_copy_rw = &STREAM_copy_52_flush;
+                    break;
+                case 54:
+                    STREAM_copy_rw = &STREAM_copy_54_flush;
+                    break;
+                case 56:
+                    STREAM_copy_rw = &STREAM_copy_56_flush;
+                    break;
+                case 58:
+                    STREAM_copy_rw = &STREAM_copy_58_flush;
+                    break;
+                case 60:
+                    STREAM_copy_rw = &STREAM_copy_60_flush;
+                    break;
+                case 62:
+                    STREAM_copy_rw = &STREAM_copy_62_flush;
+                    break;
+                case 64:
+                    STREAM_copy_rw = &STREAM_copy_64_flush;
+                    break;
+                case 66:
+                    STREAM_copy_rw = &STREAM_copy_66_flush;
+                    break;
+                case 68:
+                    STREAM_copy_rw = &STREAM_copy_68_flush;
+                    break;
+                case 70:
+                    STREAM_copy_rw = &STREAM_copy_70_flush;
+                    break;
+                case 72:
+                    STREAM_copy_rw = &STREAM_copy_72_flush;
+                    break;
+                case 74:
+                    STREAM_copy_rw = &STREAM_copy_74_flush;
+                    break;
+                case 76:
+                    STREAM_copy_rw = &STREAM_copy_76_flush;
+                    break;
+                case 78:
+                    STREAM_copy_rw = &STREAM_copy_78_flush;
+                    break;
+                case 80:
+                    STREAM_copy_rw = &STREAM_copy_80_flush;
+                    break;
+                case 82:
+                    STREAM_copy_rw = &STREAM_copy_82_flush;
+                    break;
+                case 84:
+                    STREAM_copy_rw = &STREAM_copy_84_flush;
+                    break;
+                case 86:
+                    STREAM_copy_rw = &STREAM_copy_86_flush;
+                    break;
+                case 88:
+                    STREAM_copy_rw = &STREAM_copy_88_flush;
+                    break;
+                case 90:
+                    STREAM_copy_rw = &STREAM_copy_90_flush;
+                    break;
+                case 92:
+                    STREAM_copy_rw = &STREAM_copy_92_flush;
+                    break;
+                case 94:
+                    STREAM_copy_rw = &STREAM_copy_94_flush;
+                    break;
+                case 96:
+                    STREAM_copy_rw = &STREAM_copy_96_flush;
+                    break;
+                case 98:
+                    STREAM_copy_rw = &STREAM_copy_98_flush;
+                    break;
+                case 100:
+                    STREAM_copy_rw = &STREAM_copy_100_flush;
+                    break;
+                default:
+                    STREAM_copy_rw = &STREAM_copy_50_flush;
+            }
+        }
+        else if (write_mode==STORE_FLUSHOPT)
+        {
+            switch(rd_percentage)
+            {
+                case 0:
+                    STREAM_copy_rw = &STREAM_copy_0_flushopt;
+                    break;
+                case 2:
+                    STREAM_copy_rw = &STREAM_copy_2_flushopt;
+                    break;
+                case 4:
+                    STREAM_copy_rw = &STREAM_copy_4_flushopt;
+                    break;
+                case 6:
+                    STREAM_copy_rw = &STREAM_copy_6_flushopt;
+                    break;
+                case 8:
+                    STREAM_copy_rw = &STREAM_copy_8_flushopt;
+                    break;
+                case 10:
+                    STREAM_copy_rw = &STREAM_copy_10_flushopt;
+                    break;
+                case 12:
+                    STREAM_copy_rw = &STREAM_copy_12_flushopt;
+                    break;
+                case 14:
+                    STREAM_copy_rw = &STREAM_copy_14_flushopt;
+                    break;
+                case 16:
+                    STREAM_copy_rw = &STREAM_copy_16_flushopt;
+                    break;
+                case 18:
+                    STREAM_copy_rw = &STREAM_copy_18_flushopt;
+                    break;
+                case 20:
+                    STREAM_copy_rw = &STREAM_copy_20_flushopt;
+                    break;
+                case 22:
+                    STREAM_copy_rw = &STREAM_copy_22_flushopt;
+                    break;
+                case 24:
+                    STREAM_copy_rw = &STREAM_copy_24_flushopt;
+                    break;
+                case 26:
+                    STREAM_copy_rw = &STREAM_copy_26_flushopt;
+                    break;
+                case 28:
+                    STREAM_copy_rw = &STREAM_copy_28_flushopt;
+                    break;
+                case 30:
+                    STREAM_copy_rw = &STREAM_copy_30_flushopt;
+                    break;
+                case 32:
+                    STREAM_copy_rw = &STREAM_copy_32_flushopt;
+                    break;
+                case 34:
+                    STREAM_copy_rw = &STREAM_copy_34_flushopt;
+                    break;
+                case 36:
+                    STREAM_copy_rw = &STREAM_copy_36_flushopt;
+                    break;
+                case 38:
+                    STREAM_copy_rw = &STREAM_copy_38_flushopt;
+                    break;
+                case 40:
+                    STREAM_copy_rw = &STREAM_copy_40_flushopt;
+                    break;
+                case 42:
+                    STREAM_copy_rw = &STREAM_copy_42_flushopt;
+                    break;
+                case 44:
+                    STREAM_copy_rw = &STREAM_copy_44_flushopt;
+                    break;
+                case 46:
+                    STREAM_copy_rw = &STREAM_copy_46_flushopt;
+                    break;
+                case 48:
+                    STREAM_copy_rw = &STREAM_copy_48_flushopt;
+                    break;
+                case 50:
+                    STREAM_copy_rw = &STREAM_copy_50_flushopt;
+                    break;
+                case 52:
+                    STREAM_copy_rw = &STREAM_copy_52_flushopt;
+                    break;
+                case 54:
+                    STREAM_copy_rw = &STREAM_copy_54_flushopt;
+                    break;
+                case 56:
+                    STREAM_copy_rw = &STREAM_copy_56_flushopt;
+                    break;
+                case 58:
+                    STREAM_copy_rw = &STREAM_copy_58_flushopt;
+                    break;
+                case 60:
+                    STREAM_copy_rw = &STREAM_copy_60_flushopt;
+                    break;
+                case 62:
+                    STREAM_copy_rw = &STREAM_copy_62_flushopt;
+                    break;
+                case 64:
+                    STREAM_copy_rw = &STREAM_copy_64_flushopt;
+                    break;
+                case 66:
+                    STREAM_copy_rw = &STREAM_copy_66_flushopt;
+                    break;
+                case 68:
+                    STREAM_copy_rw = &STREAM_copy_68_flushopt;
+                    break;
+                case 70:
+                    STREAM_copy_rw = &STREAM_copy_70_flushopt;
+                    break;
+                case 72:
+                    STREAM_copy_rw = &STREAM_copy_72_flushopt;
+                    break;
+                case 74:
+                    STREAM_copy_rw = &STREAM_copy_74_flushopt;
+                    break;
+                case 76:
+                    STREAM_copy_rw = &STREAM_copy_76_flushopt;
+                    break;
+                case 78:
+                    STREAM_copy_rw = &STREAM_copy_78_flushopt;
+                    break;
+                case 80:
+                    STREAM_copy_rw = &STREAM_copy_80_flushopt;
+                    break;
+                case 82:
+                    STREAM_copy_rw = &STREAM_copy_82_flushopt;
+                    break;
+                case 84:
+                    STREAM_copy_rw = &STREAM_copy_84_flushopt;
+                    break;
+                case 86:
+                    STREAM_copy_rw = &STREAM_copy_86_flushopt;
+                    break;
+                case 88:
+                    STREAM_copy_rw = &STREAM_copy_88_flushopt;
+                    break;
+                case 90:
+                    STREAM_copy_rw = &STREAM_copy_90_flushopt;
+                    break;
+                case 92:
+                    STREAM_copy_rw = &STREAM_copy_92_flushopt;
+                    break;
+                case 94:
+                    STREAM_copy_rw = &STREAM_copy_94_flushopt;
+                    break;
+                case 96:
+                    STREAM_copy_rw = &STREAM_copy_96_flushopt;
+                    break;
+                case 98:
+                    STREAM_copy_rw = &STREAM_copy_98_flushopt;
+                    break;
+                case 100:
+                    STREAM_copy_rw = &STREAM_copy_100_flushopt;
+                    break;
+                default:
+                    STREAM_copy_rw = &STREAM_copy_50_flushopt;
+            }
+        }
         
     } else 
     {
@@ -597,7 +1066,7 @@ int main(int argc, char *argv[])
 
 
     /* --- distribute requested storage across MPI ranks --- */
-    array_elements = STREAM_ARRAY_SIZE / numranks;              // don't worry about rounding vs truncation
+    array_elements = STREAM_ARRAY_SIZE;              // don't worry about rounding vs truncation
     // array_alignment = 64;                                       // Can be modified -- provides partial support for adjusting relative alignment
 
     // Dynamically allocate the three arrays using "posix_memalign()"
@@ -634,12 +1103,13 @@ int main(int argc, char *argv[])
     typedef void (*FuncPtr)();
     FuncPtr func;
     void* exec_mem;
+    
     if (access_mode==PSEUDO_RAND)
-        exec_mem =  STREAM_pseudorand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, is_nt_store);   
+        exec_mem =  STREAM_pseudorand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, write_mode);   
     else if (access_mode==FULLY_RAND)
-        exec_mem = STREAM_fullyrand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, is_nt_store);
+        exec_mem = STREAM_fullyrand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, write_mode);
     else if (access_mode==STRIDE)
-        exec_mem = STREAM_stride_copy_rw(&array_elements, &rd_percentage, &pause, &stride_length, is_nt_store);
+        exec_mem = STREAM_stride_copy_rw(&array_elements, &rd_percentage, &pause, &stride_length, write_mode);
     
     // FILE *file = fopen("code_fullyrand.bin", "wb");
     // if (file == NULL) {
@@ -647,7 +1117,7 @@ int main(int argc, char *argv[])
     // }
 
     // // 将数组内容写入文件  10^6条 每个20字符
-    // fwrite(exec_mem, sizeof(uint8_t), 120000000, file);
+    // fwrite(exec_mem, sizeof(uint8_t), 1200000, file);
 
     // // 关闭文件
     // fclose(file);
@@ -684,7 +1154,6 @@ int main(int argc, char *argv[])
 
     free(a);
     free(b);
-
     // MPI_Finalize();
     return(0);
 }

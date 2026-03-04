@@ -7,23 +7,25 @@
 # include <time.h>
 
 # include "utils_rand.h"
-# include "utils_instr.h"
 
-void* STREAM_fullyrand_copy(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, bool is_nt_store){
+void* STREAM_fullyrand_copy(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_mode){
     int index=0;
     srand(time(0));
     // Adjust the number of commands to access the address in the window according to the size of the window
     // eg. rand_range=6400 with 100 instructions; rand_range=12800 with 200 instructions
     // total_inst_num is set to a multiple of 100 for easy control of read/write ratios.
     int total_inst_num = *rand_range / ARRAY_ALIGNMENT / 100 * 100;
-    ssize_t code_size = 11*(*array_size/8) + (ssize_t)1/6.0*(*array_size/8)*30;
-    
+    ssize_t code_size;
+    if (write_mode==STORE || write_mode==NT_STORE)
+        code_size = 11*(*array_size/8) + (ssize_t)1/6.0*(*array_size/8)*30;
+    else
+        code_size = 22*(*array_size/8) + (ssize_t)1/6.0*(*array_size/8)*30;
     void* exec_mem = alloc_executable_memory(code_size);
     uint8_t* code = (uint8_t*)exec_mem;
 
     // write op_type
     enum OPTYPE write_type = store;
-    if (is_nt_store)
+    if (write_mode==NT_STORE)
         write_type = nt_store;
 
     for (ssize_t i = 0; i < *array_size; i=i+*rand_range/8)
@@ -41,7 +43,15 @@ void* STREAM_fullyrand_copy(ssize_t *array_size, int *rd_percentage, int *pause,
             for (size_t i = 0; i < *rd_percentage; i++)
             {
                 for (size_t j = 0; j < times; j++){
-                    generate_instr(code, &index, write_type, *rand_range);
+                    // store
+                    int random_addr = generate_instr(code, &index, write_type, *rand_range);
+                    // if need to write back the cacheline
+                    if (write_mode==STORE_CLWB)
+                        generate_clwb_with_disp(code, &index, random_addr);
+                    else if (write_mode==STORE_FLUSH)
+                        generate_clflush_with_disp(code, &index, random_addr);
+                    else if (write_mode==STORE_FLUSHOPT)
+                        generate_clflushopt_with_disp(code, &index, random_addr);
                     inst_num++;
                     if (inst_num %6 == 0)
                         generate_nop(code, &index, *pause);
@@ -54,7 +64,13 @@ void* STREAM_fullyrand_copy(ssize_t *array_size, int *rd_percentage, int *pause,
             
             while (inst_num < total_inst_num)
             {
-                generate_instr(code, &index, write_type, *rand_range);
+                int random_addr = generate_instr(code, &index, write_type, *rand_range);
+                if (write_mode==STORE_CLWB)
+                    generate_clwb_with_disp(code, &index, random_addr);
+                else if (write_mode==STORE_FLUSH)
+                    generate_clflush_with_disp(code, &index, random_addr);
+                else if (write_mode==STORE_FLUSHOPT)
+                    generate_clflushopt_with_disp(code, &index, random_addr);
                 inst_num++;
                 if (inst_num % 6 == 0)
                     generate_nop(code, &index, *pause);
@@ -81,7 +97,13 @@ void* STREAM_fullyrand_copy(ssize_t *array_size, int *rd_percentage, int *pause,
                     if (inst_num %6 == 0)
                         generate_nop(code, &index, *pause);
                 }
-                generate_instr(code, &index, write_type, *rand_range);
+                int random_addr = generate_instr(code, &index, write_type, *rand_range);
+                if (write_mode==STORE_CLWB)
+                    generate_clwb_with_disp(code, &index, random_addr);
+                else if (write_mode==STORE_FLUSH)
+                    generate_clflush_with_disp(code, &index, random_addr);
+                else if (write_mode==STORE_FLUSHOPT)
+                    generate_clflushopt_with_disp(code, &index, random_addr);
                 inst_num++;
                 if (inst_num % 6 == 0)
                     generate_nop(code, &index, *pause);
@@ -110,7 +132,7 @@ void* STREAM_fullyrand_copy(ssize_t *array_size, int *rd_percentage, int *pause,
     return exec_mem;
 }
 
-void* STREAM_pseudorand_copy(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, bool is_nt_store){
+void* STREAM_pseudorand_copy(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_mode){
     int index=0;
     srand(time(0));
     
@@ -122,7 +144,7 @@ void* STREAM_pseudorand_copy(ssize_t *array_size, int *rd_percentage, int *pause
     
     // write op_type
     enum OPTYPE write_type = store;
-    if (is_nt_store)
+    if (write_mode==NT_STORE)
         write_type = nt_store;
 
     if (*rd_percentage <= 50)
@@ -138,7 +160,13 @@ void* STREAM_pseudorand_copy(ssize_t *array_size, int *rd_percentage, int *pause
         for (size_t i = 0; i < *rd_percentage; i++)
         {
             for (size_t j = 0; j < times; j++){
-                generate_instr(code, &index, write_type, *rand_range);
+                int random_addr = generate_instr(code, &index, write_type, *rand_range);
+                if (write_mode==STORE_CLWB)
+                    generate_clwb_with_disp(code, &index, random_addr);
+                else if (write_mode==STORE_FLUSH)
+                    generate_clflush_with_disp(code, &index, random_addr);
+                else if (write_mode==STORE_FLUSHOPT)
+                    generate_clflushopt_with_disp(code, &index, random_addr);
                 inst_num++;
                 if (inst_num %6 == 0)
                     generate_nop(code, &index, *pause);
@@ -151,7 +179,13 @@ void* STREAM_pseudorand_copy(ssize_t *array_size, int *rd_percentage, int *pause
         
         while (inst_num < total_inst_num)
         {
-            generate_instr(code, &index, write_type, *rand_range);
+            int random_addr = generate_instr(code, &index, write_type, *rand_range);
+            if (write_mode==STORE_CLWB)
+                generate_clwb_with_disp(code, &index, random_addr);
+            else if (write_mode==STORE_FLUSH)
+                generate_clflush_with_disp(code, &index, random_addr);
+            else if (write_mode==STORE_FLUSHOPT)
+                generate_clflushopt_with_disp(code, &index, random_addr);
             inst_num++;
             if (inst_num % 6 == 0)
                 generate_nop(code, &index, *pause);
@@ -178,7 +212,13 @@ void* STREAM_pseudorand_copy(ssize_t *array_size, int *rd_percentage, int *pause
                 if (inst_num %6 == 0)
                     generate_nop(code, &index, *pause);
             }
-            generate_instr(code, &index, write_type, *rand_range);
+            int random_addr = generate_instr(code, &index, write_type, *rand_range);
+            if (write_mode==STORE_CLWB)
+                generate_clwb_with_disp(code, &index, random_addr);
+            else if (write_mode==STORE_FLUSH)
+                generate_clflush_with_disp(code, &index, random_addr);
+            else if (write_mode==STORE_FLUSHOPT)
+                generate_clflushopt_with_disp(code, &index, random_addr);
             inst_num++;
             if (inst_num % 6 == 0)
                 generate_nop(code, &index, *pause);

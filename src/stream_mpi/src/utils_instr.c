@@ -3,6 +3,7 @@
 # include <unistd.h>
 # include <stdlib.h> 
 
+// Generate read/write operations with specific offset
 void generate_instr_with_disp(uint8_t* code, int* index, enum OPTYPE op_type, int disp){
     /*
      * add a load/store/nt_store instruction to code 
@@ -68,7 +69,9 @@ void generate_instr_with_disp(uint8_t* code, int* index, enum OPTYPE op_type, in
 
 }
 
-void generate_instr(uint8_t* code, int* index, enum OPTYPE op_type, int range){
+
+// Gneerate read/write operations with random offset in a specific range; return the offset
+int generate_instr(uint8_t* code, int* index, enum OPTYPE op_type, int range){
     /*
      * add a load/store/nt_store instruction to code
      * before calling this function, r11 register stores the base address of the array to be loaded
@@ -135,6 +138,7 @@ void generate_instr(uint8_t* code, int* index, enum OPTYPE op_type, int range){
         *index = *index + 11;
     }
 
+    return random_addr;
 }
 
 // generate nop
@@ -265,6 +269,92 @@ void generate_next_loop_with_old_index(uint8_t* code, int* index, int old_index,
         code[*index+3] = (disp >> 8) & 0xFF;
         code[*index+2] = disp & 0xFF;
         *index = *index+6;
+    }
+}
+
+// clwb disp(%r10,%rbx,8)
+void generate_clwb_with_disp(uint8_t* code, int* index, int disp){
+    code[*index] = 0x66;
+    code[*index+1] = 0x41;
+    code[*index+2] = 0x0f;
+    code[*index+3] = 0xae;
+
+    code[*index+5] = 0xda;   // SIB
+
+    // displacement
+    if (disp == 0){
+        code[*index+4] = 0x34;
+        *index = *index + 6;
+    }
+    else if (disp <= 127){
+        code[*index+4] = 0x74;
+        code[*index+6] = disp;
+        *index = *index + 7;
+    }
+    else{
+        code[*index+4] = 0xb4;
+        code[*index+9] = (disp >> 24) & 0xFF;
+        code[*index+8] = (disp >> 16) & 0xFF;
+        code[*index+7] = (disp >> 8) & 0xFF;
+        code[*index+6] = disp & 0xFF;
+        *index = *index + 10;
+    }
+}
+
+// clflush disp(%r10,%rbx,8)
+void generate_clflush_with_disp(uint8_t* code, int* index, int disp){
+    code[*index] = 0x41;
+    code[*index+1] = 0x0f;
+    code[*index+2] = 0xae;
+
+    code[*index+4] = 0xda;   // SIB
+
+    // displacement
+    if (disp == 0){
+        code[*index+3] = 0x3c;
+        *index = *index + 5;
+    }
+    else if (disp <= 127){
+        code[*index+3] = 0x7c;
+        code[*index+5] = disp;
+        *index = *index + 6;
+    }
+    else{
+        code[*index+3] = 0xbc;
+        code[*index+8] = (disp >> 24) & 0xFF;
+        code[*index+7] = (disp >> 16) & 0xFF;
+        code[*index+6] = (disp >> 8) & 0xFF;
+        code[*index+5] = disp & 0xFF;
+        *index = *index + 9;
+    }
+}
+
+// clflushopt disp(%r10,%rbx,8)
+void generate_clflushopt_with_disp(uint8_t* code, int* index, int disp){
+    code[*index] = 0x66;
+    code[*index+1] = 0x41;
+    code[*index+2] = 0x0f;
+    code[*index+3] = 0xae;
+
+    code[*index+5] = 0xda;   // SIB
+
+    // displacement
+    if (disp == 0){
+        code[*index+4] = 0x3c;
+        *index = *index + 6;
+    }
+    else if (disp <= 127){
+        code[*index+4] = 0x7c;
+        code[*index+6] = disp;
+        *index = *index + 7;
+    }
+    else{
+        code[*index+4] = 0xbc;
+        code[*index+9] = (disp >> 24) & 0xFF;
+        code[*index+8] = (disp >> 16) & 0xFF;
+        code[*index+7] = (disp >> 8) & 0xFF;
+        code[*index+6] = disp & 0xFF;
+        *index = *index + 10;
     }
 }
 
