@@ -47,7 +47,7 @@ measure_bandwidth() {
             # make sure you point to correct path for pcm-memory
             # <template> timeout 9s numactl -C 0 /pathToPCM/pcm-memory 5  >>${BW_TOOL_OUTPUT_FILE} 2>&1
             # timeout 9s numactl -C 1 /home/hwt/workspace/pcm-202307/build/bin/pcm-memory 5 >> ${BW_TOOL_OUTPUT_FILE} 2>&1
-            timeout 9s numactl -C 0 /home/lt/pcm-202307/build/bin/pcm-memory 5  >>${BW_TOOL_OUTPUT_FILE} 2>&1
+            timeout 9s numactl -C 0 /home/lt/environment/pcm-202307/build/bin/pcm-memory 5  >>${BW_TOOL_OUTPUT_FILE} 2>&1
             ;;
         "likwid")
             { ${BW_TOOL_PATH} -f -c ${BW_TOOL_CORES} -O -g ${BW_TOOL_COUNTERS} -S ${BW_TOOL_SAMPLE_TIME} ; } >>${BW_TOOL_OUTPUT_FILE} 2>&1

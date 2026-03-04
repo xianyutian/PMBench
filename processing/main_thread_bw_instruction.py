@@ -74,7 +74,7 @@ def main():
     # save the final dataframe
     df.to_csv(os.path.join(output_dir, 'thread-bandwidth-instruction.csv'), index=False)
 
-    visualization.final_curves_thread_bw_lsn(config, os.path.join(output_dir, 'thread-bandwidth-instruction.pdf'),dfs_instructions, bw_column='bandwidth_mean')
+    visualization.final_curves_thread_bw_instr(config, os.path.join(output_dir, 'thread-bandwidth-instruction.pdf'),dfs_instructions, bw_column='bandwidth_mean')
 
 
 if __name__ == '__main__':

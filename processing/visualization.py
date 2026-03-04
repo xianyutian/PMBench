@@ -92,8 +92,16 @@ def calculate_color_instruction(instruction):
         color = 'red'
     elif instruction == 'store':
         color = 'orange'
-    else:
+    elif instruction == 'ntstore':
         color = 'blue'
+    elif instruction == 'clwb':
+        color = 'green'
+    elif instruction == 'clflush':
+        color = 'pink'
+    elif instruction == 'clflushopt':
+        color = 'purple'
+    else:
+        color = 'black'
     return color
 
 
@@ -568,7 +576,7 @@ def final_curves_thread_bw(config, filepath, dfs_rw, bw_column='bandwidth_smooth
     plt.close()
 
 
-def final_curves_thread_bw_lsn(config, filepath, dfs_rw, bw_column='bandwidth_mean'):
+def final_curves_thread_bw_instr(config, filepath, dfs_rw, bw_column='bandwidth_mean'):
     fig, ax = plt.subplots(1,1, figsize=(12,7.2))
 
     # Find bandwidth and latency max values to automatically set the limits

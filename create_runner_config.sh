@@ -37,6 +37,7 @@ def create_runner_config(base_cfg, runner_config_path):
         'Experiments.stream-stride-length'  : 'STREAM_STRIDE_LENGTH',
 
         'Experiments.task-type' : 'TASK_TYPE',
+        'Experiments.instruction-list' : 'INSTRUCTION_LIST',
 
         'Counters.bw-tool'          : 'BW_TOOL',
         'Counters.bw-tool-path'     : 'BW_TOOL_PATH',

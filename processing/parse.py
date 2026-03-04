@@ -76,7 +76,7 @@ class Parser:
                 
                 if self.config['TASK_TYPE'] == '"thread-bw"':
                     new_result = {'type' : '-'.join([self.config['MEM_TYPE'].replace("\"", ""), self.config['MEM_FREQ']]), 'rd_percentage' : int(fname_tokens[2]), 'thread' : int(fname_tokens[4]), 'repeat' : 0, 'measure' : 1}
-                elif self.config['TASK_TYPE'] == '"thread-bw-lsn"':
+                elif self.config['TASK_TYPE'] == '"thread-bw-instr"':
                     new_result = {'type' : '-'.join([self.config['MEM_TYPE'].replace("\"", ""), self.config['MEM_FREQ']]), 'instruction' : fname_tokens[2], 'thread' : int(fname_tokens[4]), 'repeat' : 0, 'measure' : 1}
                 else:
                     new_result = {'type' : '-'.join([self.config['MEM_TYPE'].replace("\"", ""), self.config['MEM_FREQ']]), 'rd_percentage' : int(fname_tokens[2]), 'pause' : int(fname_tokens[3]), 'repeat' : 0, 'measure' : 1}
@@ -112,7 +112,7 @@ class Parser:
         print(df)
         if self.config['TASK_TYPE'] == '"thread-bw"':
             df.sort_values(by=['type', 'rd_percentage', 'thread', 'measure'], inplace=True)
-        elif self.config['TASK_TYPE'] == '"thread-bw-lsn"':
+        elif self.config['TASK_TYPE'] == '"thread-bw-instr"':
             df.sort_values(by=['type', 'instruction', 'thread', 'measure'], inplace=True)
         else:
             df.sort_values(by=['type', 'rd_percentage', 'pause', 'measure'], inplace=True)

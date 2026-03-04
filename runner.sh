@@ -47,16 +47,16 @@ echo "*********** Starting StressMe..."
 
 # clear output directories
 # 先清空output目录下的所有东西 。？结合前面的把output根据日期分类的删除了 可能是因为输出数据占的内存太大了
-cd ${OUTPUT_DIR_LOG}
-rm *
-rm .*
-cd ${OUTPUT_DIR_BW}
-rm *
-rm .*
-cd ${OUTPUT_DIR_LAT}
-rm *
-rm .*
-rm ../output/*
+# cd ${OUTPUT_DIR_LOG}
+# rm *
+# rm .*
+# cd ${OUTPUT_DIR_BW}
+# rm *
+# rm .*
+# cd ${OUTPUT_DIR_LAT}
+# rm *
+# rm .*
+# rm ../output/*
 
 
 cd ${ROOT_DIR}
@@ -66,7 +66,7 @@ cp ./config.sh ${OUTPUT_DIR}
 measure_bandwidth(){
     case ${BW_TOOL} in
         "perf")
-            timeout 9s numactl -C 0 /home/lt/pcm-202307/build/bin/pcm-memory 5  >>${BW_TOOL_OUTPUT_FILE} 2>&1
+            timeout 9s numactl -C 0 /home/lt/environment/pcm-202307/build/bin/pcm-memory 5  >>${BW_TOOL_OUTPUT_FILE} 2>&1
             ;;
         "likwid")
             { ${BW_TOOL_PATH} -f -c ${BW_TOOL_CORES} -O -g ${BW_TOOL_COUNTERS} -S ${BW_TOOL_SAMPLE_TIME} ; } >>${BW_TOOL_OUTPUT_FILE} 2>&1
@@ -149,18 +149,48 @@ case ${TASK_TYPE} in
             done
         done
         ;;
-    "thread-bw-lsn")
+    "thread-bw-instr")
 #################################
-# Main loop for task 'thread-bw-lsn'#
+# Main loop for task 'thread-bw-instr'#
 #################################
+        INSTRUCTION_LIST="${INSTRUCTION_LIST:-load store ntstore}"
+        echo "Processing instruction: ${INSTRUCTION_LIST}"
         for ((point_rep=1; point_rep<=${POINT_REPS}; point_rep+=1)); do
-            instruction_list="load store nt-store"
-            rd_percentage_list=(100 0 0)    # load, store, nt-store
-            stream_write_mode_list=(0 0 1)  # load, store, nt-store
+            # instruction_list="load store nt-store"
+            # rd_percentage_list=(100 0 0)    # load, store, nt-store
+            # stream_write_mode_list=(0 0 1)  # load, store, nt-store
             i=0
-            for instruction in $instruction_list; do
-                STREAM_WRITE_MODE=${stream_write_mode_list[i]}
-                rd_percentage=${rd_percentage_list[i]}
+            for instruction in $INSTRUCTION_LIST; do
+                case "$instruction" in
+                    load)
+                        STREAM_WRITE_MODE=0
+                        rd_percentage=100
+                        ;;
+                    store)
+                        STREAM_WRITE_MODE=0
+                        rd_percentage=0
+                        ;;
+                    ntstore)
+                        STREAM_WRITE_MODE=1
+                        rd_percentage=0
+                        ;;
+                    clwb)
+                        STREAM_WRITE_MODE=2
+                        rd_percentage=0
+                        ;;
+                    clflush)
+                        STREAM_WRITE_MODE=3
+                        rd_percentage=0
+                        ;;
+                    clflushopt)
+                        STREAM_WRITE_MODE=4
+                        rd_percentage=0
+                        ;;
+                    *)
+                        echo "Unknown instruction for ${instruction}, skip"
+                        continue
+                        ;;
+                esac
                 echo "Measuring bandwidth with instruction = ${instruction}, where rd_percentage = ${rd_percentage}, write mode = ${STREAM_WRITE_MODE}"
                 thread=0
                 for VARIABLE in ${STREAM_CORE_LIST}; do

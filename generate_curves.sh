@@ -22,7 +22,7 @@ case ${TASK_TYPE} in
     "thread-bw")
         ${PROCESSING_DIR}/main_thread_bw.py ${OUTPUT_DIR}
         ;;
-    "thread-bw-lsn")
+    "thread-bw-instr")
         ${PROCESSING_DIR}/main_thread_bw_instruction.py ${OUTPUT_DIR}
         ;;
     "lat-cdf-rw-vary")

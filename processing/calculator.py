@@ -98,7 +98,8 @@ class BandwidthPerfCalculator(Calculator):
 
         # bandwidth = total_CAS/INSERT_command_count * cache_line_size (64B) / runtime (in B/s)
         # divide by 1e9 to get bandwidth in GB/s or by 1e6 to get bw in MB/s
-        if config['TASK_TYPE'] == '"thread-bw-lsn"':
+        if config['TASK_TYPE'] == '"thread-bw-instr"':
+            #  如果instruction等于 'load'，则赋值为readCounter/1000；否则赋值为writeCounter/1000
             df['bandwidth'] = np.where(df['instruction'] == 'load', readCounter/1000, writeCounter/1000)
         else:
             df['bandwidth'] = df[bandwidth_columns].sum(axis=1) / 1000
@@ -179,7 +180,7 @@ class MeanCalculator(Calculator):
                 df = df.groupby(['type', 'rd_percentage', 'thread'], as_index=False).agg({metric: ['mean', 'std', 'min', 'max'], 'rd_percentage_actual': ['mean']})
             else:
                 df = df.groupby(['type', 'rd_percentage', 'thread'], as_index=False).agg({metric: ['mean', 'std', 'min', 'max']})
-        elif config['TASK_TYPE'] == '"thread-bw-lsn"':
+        elif config['TASK_TYPE'] == '"thread-bw-instr"':
             if metric=='bandwidth':
                 df = df.groupby(['type', 'instruction', 'thread'], as_index=False).agg({metric: ['mean', 'std', 'min', 'max'], 'rd_percentage_actual': ['mean']})
             else:
