@@ -635,13 +635,25 @@ def final_curves_thread_bw_instr(config, filepath, dfs_rw, bw_column='bandwidth_
     for instruction, df in dfs_rw.items():
         plot = ax.plot(df['thread'], df[bw_column], color=calculate_color_instruction(instruction), linewidth=2, marker='o', label=instruction)
 
-
-    ax.legend(loc='center', bbox_to_anchor=(0.45, 1.05), borderaxespad=0, ncol=3, 
+    num_of_instr = len(dfs_rw)
+    if num_of_instr==4:
+        bbox_to_anchor=(0.5, 1.05)
+        ncol=4
+        handlelength=3.8
+    else:
+        ncol=3
+        handlelength=4.0
+        if num_of_instr<=3:
+            bbox_to_anchor=(0.5, 1.05)
+        else:
+            bbox_to_anchor=(0.5, 1.06)
+    ax.legend(loc='center', bbox_to_anchor=bbox_to_anchor, borderaxespad=0, ncol=ncol, 
         fontsize=fontSizeMess_colorbar,
         frameon=False,
         handleheight=1.2,          # 句柄高度
-        handlelength=4.0
+        handlelength=handlelength
     )
+    
     fig.savefig(filepath, bbox_inches='tight',pad_inches=0.1)
     plt.close()
 
