@@ -47,16 +47,16 @@ echo "*********** Starting StressMe..."
 
 # clear output directories
 # 先清空output目录下的所有东西 。？结合前面的把output根据日期分类的删除了 可能是因为输出数据占的内存太大了
-# cd ${OUTPUT_DIR_LOG}
-# rm *
-# rm .*
-# cd ${OUTPUT_DIR_BW}
-# rm *
-# rm .*
-# cd ${OUTPUT_DIR_LAT}
-# rm *
-# rm .*
-# rm ../output/*
+cd ${OUTPUT_DIR_LOG}
+rm *
+rm .*
+cd ${OUTPUT_DIR_BW}
+rm *
+rm .*
+cd ${OUTPUT_DIR_LAT}
+rm *
+rm .*
+rm ../output/*
 
 
 cd ${ROOT_DIR}
@@ -125,7 +125,7 @@ case ${TASK_TYPE} in
                     echo "*********** Iteration: rd_percentage=${rd_percentage} core_id=${VARIABLE} rep=${point_rep}"
                     # launch stream
                     numactl -C ${VARIABLE} --interleave ${MEM_BIND_NUMA} ${STREAM_DIR}/stream_mpi.x -r ${rd_percentage} -p 0 -m ${STREAM_ACCESS_MODE}\
-                    -w ${STREAM_WRITE_MODE} -n ${STREAM_RANDOM_RANGE} -s ${STREAM_STRIDE_LENGTH}>>${STREAM_LOG_FILE} 2>&1 &
+                    -w ${STREAM_WRITE_MODE} -n ${STREAM_RANDOM_RANGE} -s ${STREAM_STRIDE_LENGTH} -b ${STREAM_ACCESS_SIZE}>>${STREAM_LOG_FILE} 2>&1 &
                     export STREAM_PID=$!
                     echo "  Stream launched."
                     # Wait for bandwidth to stabilize
@@ -200,7 +200,7 @@ case ${TASK_TYPE} in
                     echo "*********** Iteration: instruction=${instruction} core_id=${VARIABLE} rep=${point_rep}"
                     # launch stream
                     numactl -C ${VARIABLE} --interleave ${MEM_BIND_NUMA} ${STREAM_DIR}/stream_mpi.x -r ${rd_percentage} -p 0 -m ${STREAM_ACCESS_MODE}\
-                    -w ${STREAM_WRITE_MODE} -n ${STREAM_RANDOM_RANGE} -s ${STREAM_STRIDE_LENGTH}>>${STREAM_LOG_FILE} 2>&1 &
+                    -w ${STREAM_WRITE_MODE} -n ${STREAM_RANDOM_RANGE} -s ${STREAM_STRIDE_LENGTH} -b ${STREAM_ACCESS_SIZE}>>${STREAM_LOG_FILE} 2>&1 &
                     export STREAM_PID=$!
                     echo "  Stream launched."
                     # Wait for bandwidth to stabilize

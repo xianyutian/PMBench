@@ -104,8 +104,10 @@
  *          per array.
  */
 
+// 640000000
+// 52428800=400MB
 #ifndef STREAM_ARRAY_SIZE
-#   define STREAM_ARRAY_SIZE	640000000
+#   define STREAM_ARRAY_SIZE	52428800
 #endif
 
 # define HLINE "-------------------------------------------------------------\n"
@@ -125,6 +127,7 @@
     #define ARRAY_ALIGNMENT 64
 #endif
 
+
 enum ACCESS_MODE {
     SEQ,
     PSEUDO_RAND,
@@ -135,14 +138,15 @@ enum ACCESS_MODE {
 
 // Some compilers require an extra keyword to recognize the "restrict" qualifier.
 double * __restrict a, * __restrict b;
-ssize_t array_elements, array_bytes, array_alignment;
+ssize_t array_elements, array_bytes;
 
 char *usage = "\n[-r <read_ratio>]\n"
               "[-p <pause>]\n"
               "[-m <access mode>, where 0,1,2,3 correspond to 'seq', 'pseudo_rand', 'fully_rand', 'stride' repectively]\n"
               "[-w <write mode>,where 0,1,2 correspond to 'store', 'nt-store', 'store+flush' respectively]\n"
               "[-n <random access range of rand access mode>]\n"
-              "[-s <stride length of stride access mode>]\n";
+              "[-s <stride length of stride access mode>]\n"
+              "[-b <block size(B), represents the granularity of a single access in random and stride modes>]\n";
 
 void (*STREAM_copy_rw)(double *a_array, double *b_array,
                          ssize_t *array_size, int *pause) = NULL;
@@ -150,27 +154,27 @@ void (*STREAM_copy_rw)(double *a_array, double *b_array,
 // void (*STREAM_rand_copy_rw)(double *a_array, double *b_array,
 //                         ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range) = NULL;
 
-void* (*STREAM_fullyrand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_type) = NULL;
+void* (*STREAM_fullyrand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_type, int access_size) = NULL;
 
-void* (*STREAM_stride_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *stride_length, enum WRITE_MODE write_type) = NULL;
+void* (*STREAM_stride_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *stride_length, enum WRITE_MODE write_type, int access_size) = NULL;
 
-void* (*STREAM_pseudorand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_type) = NULL;
+void* (*STREAM_pseudorand_copy_rw)(ssize_t *array_size, int *rd_percentage, int *pause, int *rand_range, enum WRITE_MODE write_type, int access_size) = NULL;
 #ifdef _OPENMP
     extern int omp_get_num_threads();
 #endif
 
 int main(int argc, char *argv[])
 {
-    int BytesPerWord, k, rd_percentage = 50, opt;
+    int k, rd_percentage = 50, opt;
     ssize_t j;
     int pause = 0;
     enum ACCESS_MODE access_mode=SEQ;
     enum WRITE_MODE write_mode=STORE;
     int rand_range = 6400;     //default
-    int stride_length = 128;  //defalut
-
+    int stride_length = 128;   //default
+    int access_size=64;        //default
     // Command line parsing
-    while (( opt = getopt(argc, argv, "r:p:m:w:n:s:")) != -1)
+    while (( opt = getopt(argc, argv, "r:p:m:w:n:s:b:")) != -1)
     {
         switch(opt)
         {
@@ -227,6 +231,14 @@ int main(int argc, char *argv[])
                 if (stride_length < 64)
                 {
                     printf("Warning: rand_range should be greater than 64, to avoid data overlap\n");
+                }
+                break;
+            case 'b':
+                access_size = atoi(optarg);
+                if (access_size % ARRAY_ALIGNMENT != 0)
+                {
+                    printf("Error: access size has to be a multiple of 64\n");
+                    exit(-1);
                 }
                 break;
             // default:
@@ -1070,16 +1082,17 @@ int main(int argc, char *argv[])
     // array_alignment = 64;                                       // Can be modified -- provides partial support for adjusting relative alignment
 
     // Dynamically allocate the three arrays using "posix_memalign()"
-    printf("array_elements: %d\n", array_elements);
-    array_bytes = array_elements * sizeof(STREAM_TYPE);
-    k = posix_memalign((void **)&a, ARRAY_ALIGNMENT, 2*array_bytes);
+    printf("array_elements: %ld\n", array_elements);
+
+    array_bytes = array_elements * sizeof(STREAM_TYPE) + MAX(rand_range*2, (stride_length+1)*access_size);       // extra bytes to invoid overflow
+    k = posix_memalign((void **)&a, ARRAY_ALIGNMENT, array_bytes);
     if (k != 0)
     {
         // printf("Rank %d: Allocation of array a failed, return code is %d\n",myrank,k);
         // MPI_Abort(MPI_COMM_WORLD, 2);
         exit(1);
     }
-    k = posix_memalign((void **)&b, ARRAY_ALIGNMENT, 2*array_bytes); // just a dumb work around
+    k = posix_memalign((void **)&b, ARRAY_ALIGNMENT, array_bytes); // just a dumb work around
     if (k != 0)
     {
         // printf("Rank %d: Allocation of array b failed, return code is %d\n",myrank,k);
@@ -1105,23 +1118,24 @@ int main(int argc, char *argv[])
     void* exec_mem;
     
     if (access_mode==PSEUDO_RAND)
-        exec_mem =  STREAM_pseudorand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, write_mode);   
+        exec_mem =  STREAM_pseudorand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, write_mode, access_size);   
     else if (access_mode==FULLY_RAND)
-        exec_mem = STREAM_fullyrand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, write_mode);
+        exec_mem = STREAM_fullyrand_copy_rw(&array_elements, &rd_percentage, &pause, &rand_range, write_mode, access_size);
     else if (access_mode==STRIDE)
-        exec_mem = STREAM_stride_copy_rw(&array_elements, &rd_percentage, &pause, &stride_length, write_mode);
+        exec_mem = STREAM_stride_copy_rw(&array_elements, &rd_percentage, &pause, &stride_length, write_mode, access_size);
     
-    // FILE *file = fopen("code_fullyrand.bin", "wb");
+    // FILE *file = fopen("code.bin", "wb");
     // if (file == NULL) {
     //     perror("无法打开文件\n");
     // }
 
     // // 将数组内容写入文件  10^6条 每个20字符
-    // fwrite(exec_mem, sizeof(uint8_t), 1200000, file);
+    // fwrite(exec_mem, sizeof(uint8_t), 120000, file);
 
     // // 关闭文件
     // fclose(file);
     // printf("file writed\n");
+
 
     func = (FuncPtr)exec_mem;
     printf("STREAM lunched successfully...\n");

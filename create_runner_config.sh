@@ -35,6 +35,7 @@ def create_runner_config(base_cfg, runner_config_path):
         'Experiments.stream-access-mode'  : 'STREAM_ACCESS_MODE',
         'Experiments.stream-random-range'  : 'STREAM_RANDOM_RANGE',
         'Experiments.stream-stride-length'  : 'STREAM_STRIDE_LENGTH',
+        'Experiments.stream-access-size'  : 'STREAM_ACCESS_SIZE',
 
         'Experiments.task-type' : 'TASK_TYPE',
         'Experiments.instruction-list' : 'INSTRUCTION_LIST',

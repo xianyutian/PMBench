@@ -21,7 +21,7 @@ launch_stream() {
         if [ $VARIABLE -ge 0 ] && [ $VARIABLE -le 191 ];
         then
             numactl -C ${VARIABLE} --membind ${MEM_BIND_NUMA} ${STREAM_DIR}/stream_mpi.x -r ${rd_percentage} -p ${pause} -m ${STREAM_ACCESS_MODE}\
-            -w ${STREAM_WRITE_MODE} -n ${STREAM_RANDOM_RANGE} -s ${STREAM_STRIDE_LENGTH}>>${STREAM_LOG_FILE} 2>&1 &
+            -w ${STREAM_WRITE_MODE} -n ${STREAM_RANDOM_RANGE} -s ${STREAM_STRIDE_LENGTH} -b ${STREAM_ACCESS_SIZE}>>${STREAM_LOG_FILE} 2>&1 &
         else
             echo "Do not support core ${VARIABLE}"
         fi

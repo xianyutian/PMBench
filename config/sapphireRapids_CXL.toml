@@ -12,7 +12,8 @@ stlb-hit-latency = 7
 
 [Experiments]
 # stream-core-list = "49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95"
-stream-core-list = "49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72"
+# stream-core-list = "49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72"
+stream-core-list = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16"
 stream-core-count = 47
 stream-core-count-socket = 47 
 stream-numactl-additional-args = ""
@@ -21,7 +22,7 @@ ptrchase-numactl-additional-args = ""
 rwratio-min = 0
 rwratio-max = 0
 rwratio-step = 100
-mem-bind-numa="2"
+mem-bind-numa="0"
 
 # now supports "bw-lat", "thread-bw", "thread-bw-instr", "lat-cdf-rw-vary", "lat-cdf-bw-vary", "rd-percentage-bw"; in lower case
 # "thread-bw-instr" means only show thread-bw curves for specific read/write instructions, not for different read ratios
@@ -31,13 +32,17 @@ task-type = "thread-bw-instr"
 stream-pauses = [0]
 
 stream-write-mode = "2"   # ["store", "ntstore", "store+clwb", "store+clflush", "store+clflushopt"]
-stream-access-mode = "2"     # ["seq", "pseudo-rand", "fully-rand", "stride"]， corresponds to [0, 1, 2, 3]
+stream-access-mode = "3"     # ["seq", "pseudo-rand", "fully-rand", "stride"]， corresponds to [0, 1, 2, 3]
 
 # window size of random access when "pseudo-rand" or "fully-rand" access mode; in byte
-stream-random-range = 6400
+stream-random-range = 409600
 
 # stride length of access when "stride" access mode; where "64" means seq access(Read 64 bytes of data at a time)   
-stream-stride-length = 576
+stream-stride-length = 2048    # 步长4个元素
+
+# access_size, Indicates the granularity of a single access within the pseudo-rand, fully-rand, stride modes
+# It should be a multiple of 64
+stream-access-size = 512
 
 point-reps = 1
 bw-meas-reps = 1
@@ -50,7 +55,7 @@ time-after-stream-termination = 0
 # when task-type='thread-bw-instr', we can specify which types of instructions need to be drawn
 # now we support "load", "store", "ntstore", "clwb", "clflush", "clflushopt"
 # if none are specified, load, store, and ntstore are used by default.
-instruction-list = ["clwb", "clflush", "clflushopt"]  
+instruction-list = ["load", "ntstore", "clwb"]  
 
 [Counters]
 bw-tool = "perf"
