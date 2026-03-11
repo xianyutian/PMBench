@@ -143,7 +143,7 @@ ssize_t array_elements, array_bytes;
 char *usage = "\n[-r <read_ratio>]\n"
               "[-p <pause>]\n"
               "[-m <access mode>, where 0,1,2,3 correspond to 'seq', 'pseudo_rand', 'fully_rand', 'stride' repectively]\n"
-              "[-w <write mode>,where 0,1,2 correspond to 'store', 'nt-store', 'store+flush' respectively]\n"
+              "[-w <write mode>,where 0,1,2 correspond to 'store', 'nt-store', 'store+clwb' respectively]\n"
               "[-n <random access range of rand access mode>]\n"
               "[-s <stride length of stride access mode>]\n"
               "[-b <block size(B), represents the granularity of a single access in random and stride modes>]\n";

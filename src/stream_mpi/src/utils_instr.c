@@ -73,7 +73,7 @@ void generate_instr_with_disp_unit(uint8_t* code, uint64_t* index, enum OPTYPE o
 }
 
 // Gneerate read/write operations with random offset in a specific range; return the offset
-int generate_instr_with_random_range(uint8_t* code, uint64_t* index, enum OPTYPE op_type, int range, int access_size){
+void generate_instr_with_random_range(uint8_t* code, uint64_t* index, enum OPTYPE op_type, enum WRITE_MODE write_mode, int range, int access_size){
     /*
      * add a load/store/nt_store instruction to code
      * before calling this function, r11 register stores the base address of the array to be loaded
@@ -88,11 +88,20 @@ int generate_instr_with_random_range(uint8_t* code, uint64_t* index, enum OPTYPE
     range = range / access_size;
     int random_addr = (rand()%range) * access_size;   // align to access_size
 
-    int num_of_instr = access_size / ARRAY_ALIGNMENT;
-    for (int i = 0; i < num_of_instr; i++)
+    int num_of_instr = access_size / ARRAY_ALIGNMENT;   // for example, 512B = 4 instructions a time
+    for (int i = 0; i < num_of_instr; i++){
         generate_instr_with_disp_unit(code, index, op_type, random_addr+i*ARRAY_ALIGNMENT);
+        if (op_type==store)
+        {
+            if (write_mode==STORE_CLWB)
+                generate_clwb_with_disp_unit(code, index, random_addr+i*ARRAY_ALIGNMENT);
+            else if (write_mode==STORE_FLUSH)
+                generate_clflush_with_disp_unit(code, index, random_addr+i*ARRAY_ALIGNMENT);
+            else if (write_mode==STORE_FLUSHOPT)
+                generate_clflushopt_with_disp_unit(code, index, random_addr+i*ARRAY_ALIGNMENT);
+        }
+    }
 
-    return random_addr;
 }
 
 // generate nop
@@ -317,28 +326,21 @@ void generate_clflushopt_with_disp_unit(uint8_t* code, uint64_t* index, int disp
 
 // Based on the access size and cache line size, it issues several consecutive instructions.
 // For example, when access_size=128, it means issuing 2 64-byte access commands at once
-void generate_instr_with_disp(uint8_t* code, uint64_t* index, enum OPTYPE op_type, int disp, int access_size){
+void generate_instr_with_disp(uint8_t* code, uint64_t* index, enum OPTYPE op_type, enum WRITE_MODE write_mode, int disp, int access_size){
     int num_of_instr = access_size / ARRAY_ALIGNMENT;
-    for (int i = 0; i < num_of_instr; i++)
+
+    for (int i = 0; i < num_of_instr; i++){
         generate_instr_with_disp_unit(code, index, op_type, disp+i*ARRAY_ALIGNMENT);
-}
-
-void generate_clwb_with_disp(uint8_t* code, uint64_t* index, int disp, int access_size){
-    int num_of_instr = access_size / ARRAY_ALIGNMENT;
-    for (int i = 0; i < num_of_instr; i++)
-        generate_clwb_with_disp_unit(code, index, disp+i*ARRAY_ALIGNMENT);
-}
-
-void generate_clflush_with_disp(uint8_t* code, uint64_t* index, int disp, int access_size){
-    int num_of_instr = access_size / ARRAY_ALIGNMENT;
-    for (int i = 0; i < num_of_instr; i++)
-        generate_clflush_with_disp_unit(code, index, disp+i*ARRAY_ALIGNMENT);
-}
-
-void generate_clflushopt_with_disp(uint8_t* code, uint64_t* index, int disp, int access_size){
-    int num_of_instr = access_size / ARRAY_ALIGNMENT;
-    for (int i = 0; i < num_of_instr; i++)
-        generate_clflushopt_with_disp_unit(code, index, disp+i*ARRAY_ALIGNMENT);
+        if (op_type==store){
+            if (write_mode==STORE_CLWB)
+                generate_clwb_with_disp_unit(code, index, disp+i*ARRAY_ALIGNMENT);
+            else if (write_mode==STORE_FLUSH)
+                generate_clflush_with_disp_unit(code, index, disp+i*ARRAY_ALIGNMENT);
+            else if (write_mode==STORE_FLUSHOPT)
+                generate_clflushopt_with_disp_unit(code, index, disp+i*ARRAY_ALIGNMENT);
+        }
+    
+    }
 }
 
 void* alloc_executable_memory(size_t size) {

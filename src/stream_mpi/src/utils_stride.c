@@ -25,13 +25,12 @@ void* STREAM_stride_copy(ssize_t *array_size, int *rd_percentage, int *pause, in
     int code_size = 4000*(*stride/ARRAY_ALIGNMENT)*(access_size/ARRAY_ALIGNMENT);       // 每组100条，最多4000行
     void* exec_mem = alloc_executable_memory(code_size);
     uint8_t* code = (uint8_t*)exec_mem;
-
-    // write op_type
+    
     enum OPTYPE write_type = store;
     if (write_mode==NT_STORE)
         write_type = nt_store;
-    
-    int upper_loop = *stride / ARRAY_ALIGNMENT;  // 分成了几组
+
+    int upper_loop = *stride / access_size;  // 分成了几组
     int old_index=0;
     for (int group = 0; group < upper_loop; group++)
     {
@@ -50,19 +49,14 @@ void* STREAM_stride_copy(ssize_t *array_size, int *rd_percentage, int *pause, in
             for (size_t i = 0; i < *rd_percentage; i++)
             {
                 for (size_t j = 0; j < times; j++){
-                    int disp = group*ARRAY_ALIGNMENT+*stride*write_inst_num;
-                    generate_instr_with_disp(code, &index, write_type, disp, access_size);
-                    if (write_mode==STORE_CLWB)
-                        generate_clwb_with_disp(code, &index, disp, access_size);
-                    else if (write_mode==STORE_FLUSH)
-                        generate_clflush_with_disp(code, &index, disp, access_size);
-                    else if (write_mode==STORE_FLUSHOPT)
-                        generate_clflushopt_with_disp(code, &index, disp, access_size);
+                    int disp = group*access_size+*stride*write_inst_num;
+                    generate_instr_with_disp(code, &index, write_type, write_mode, disp, access_size);
+                    
                     write_inst_num++;
                     if ((read_inst_num+write_inst_num) %6 == 0)
                         generate_nop(code, &index, *pause);
                 }
-                generate_instr_with_disp(code, &index, load, group*ARRAY_ALIGNMENT+*stride*read_inst_num, access_size);
+                generate_instr_with_disp(code, &index, load, write_mode, group*access_size+*stride*read_inst_num, access_size);
                 read_inst_num++;
                 if ((read_inst_num+write_inst_num) %6 == 0)
                     generate_nop(code, &index, *pause);
@@ -70,14 +64,9 @@ void* STREAM_stride_copy(ssize_t *array_size, int *rd_percentage, int *pause, in
             
             while ((read_inst_num+write_inst_num) < total_inst_num)
             {
-                int disp = group*ARRAY_ALIGNMENT+*stride*write_inst_num;
-                generate_instr_with_disp(code, &index, write_type, disp, access_size);
-                if (write_mode==STORE_CLWB)
-                    generate_clwb_with_disp(code, &index, disp, access_size);
-                else if (write_mode==STORE_FLUSH)
-                    generate_clflush_with_disp(code, &index, disp, access_size);
-                else if (write_mode==STORE_FLUSHOPT)
-                    generate_clflushopt_with_disp(code, &index, disp, access_size);
+                int disp = group*access_size+*stride*write_inst_num;
+                generate_instr_with_disp(code, &index, write_type, write_mode, disp, access_size);
+                
                 write_inst_num++;
                 if (write_inst_num % 6 == 0)
                     generate_nop(code, &index, *pause);
@@ -100,19 +89,14 @@ void* STREAM_stride_copy(ssize_t *array_size, int *rd_percentage, int *pause, in
             for (size_t i = 0; i < 100-*rd_percentage; i++)
             {
                 for (size_t j = 0; j < times; j++){
-                    generate_instr_with_disp(code, &index, load, group*ARRAY_ALIGNMENT+*stride*read_inst_num, access_size);
+                    generate_instr_with_disp(code, &index, load, write_mode, group*access_size+*stride*read_inst_num, access_size);
                     read_inst_num++;
                     if ((read_inst_num+write_inst_num) %6 == 0)
                         generate_nop(code, &index, *pause);
                 }
-                int disp = group*ARRAY_ALIGNMENT+*stride*write_inst_num;
-                generate_instr_with_disp(code, &index, write_type, disp, access_size);
-                if (write_mode==STORE_CLWB)
-                    generate_clwb_with_disp(code, &index, disp, access_size);
-                else if (write_mode==STORE_FLUSH)
-                    generate_clflush_with_disp(code, &index, disp, access_size);
-                else if (write_mode==STORE_FLUSHOPT)
-                    generate_clflushopt_with_disp(code, &index, disp, access_size);
+                int disp = group*access_size+*stride*write_inst_num;
+                generate_instr_with_disp(code, &index, write_type, write_mode, disp, access_size);
+                
                 write_inst_num++;
                 if ((read_inst_num+write_inst_num) % 6 == 0)
                     generate_nop(code, &index, *pause);
@@ -120,7 +104,7 @@ void* STREAM_stride_copy(ssize_t *array_size, int *rd_percentage, int *pause, in
             
             while ((read_inst_num+write_inst_num) < total_inst_num)
             {
-                generate_instr_with_disp(code, &index, load, group*ARRAY_ALIGNMENT+*stride*read_inst_num, access_size);
+                generate_instr_with_disp(code, &index, load, write_mode, group*access_size+*stride*read_inst_num, access_size);
                 read_inst_num++;
                 if ((read_inst_num+write_inst_num) % 6 == 0)
                     generate_nop(code, &index, *pause);

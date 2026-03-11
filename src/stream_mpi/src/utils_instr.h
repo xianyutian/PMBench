@@ -36,12 +36,8 @@ void generate_clflushopt_with_disp_unit(uint8_t* code, uint64_t* index, int disp
 #endif
 
 // Read/Write Instruction Generation
-void generate_instr_with_disp(uint8_t* code, uint64_t* index, enum OPTYPE op_type, int disp, int access_size);
-int generate_instr_with_random_range(uint8_t* code, uint64_t* index, enum OPTYPE op_type, int range, int access_size);
-void generate_clwb_with_disp(uint8_t* code, uint64_t* index, int disp, int access_size);
-void generate_clflush_with_disp(uint8_t* code, uint64_t* index, int disp, int access_size);
-void generate_clflushopt_with_disp(uint8_t* code, uint64_t* index, int disp, int access_size);
-
+void generate_instr_with_disp(uint8_t* code, uint64_t* index, enum OPTYPE op_type, enum WRITE_MODE write_mode, int disp, int access_size);
+void generate_instr_with_random_range(uint8_t* code, uint64_t* index, enum OPTYPE op_type, enum WRITE_MODE write_mode, int range, int access_size);
 
 void generate_nop(uint8_t* code, uint64_t* index, int pause);
 
