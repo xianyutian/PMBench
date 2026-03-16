@@ -635,6 +635,25 @@ def final_curves_thread_bw_instr(config, filepath, dfs_rw, bw_column='bandwidth_
     for instruction, df in dfs_rw.items():
         plot = ax.plot(df['thread'], df[bw_column], color=calculate_color_instruction(instruction), linewidth=2, marker='o', label=instruction)
 
+
+    # set legend and sort legend
+    # 1. 获取所有实际绘制的句柄和标签
+    handles, labels = ax.get_legend_handles_labels()
+    # 2. 定义规则：clwb 必须在 ntstore 之后，其他指令保留原顺序
+    sorted_labels = []
+    # 第一步：先加所有非 clwb/ntstore 的标签（保留原顺序）
+    for label in labels:
+        if label not in ['clwb', 'ntstore']:
+            sorted_labels.append(label)
+    # 第二步：加 ntstore（如果存在）
+    if 'ntstore' in labels:
+        sorted_labels.append('ntstore')
+    # 第三步：加 clwb（如果存在）
+    if 'clwb' in labels:
+        sorted_labels.append('store+clwb')
+    sorted_handles = [handles[labels.index(l.replace('store+clwb','clwb'))] for l in sorted_labels]
+
+    # 设置显示的列数
     num_of_instr = len(dfs_rw)
     if num_of_instr==4:
         bbox_to_anchor=(0.5, 1.05)
@@ -647,7 +666,8 @@ def final_curves_thread_bw_instr(config, filepath, dfs_rw, bw_column='bandwidth_
             bbox_to_anchor=(0.5, 1.05)
         else:
             bbox_to_anchor=(0.5, 1.06)
-    ax.legend(loc='center', bbox_to_anchor=bbox_to_anchor, borderaxespad=0, ncol=ncol, 
+    ax.legend(sorted_handles, sorted_labels,
+        loc='center', bbox_to_anchor=bbox_to_anchor, borderaxespad=0, ncol=ncol, 
         fontsize=fontSizeMess_colorbar,
         frameon=False,
         handleheight=1.2,          # 句柄高度
