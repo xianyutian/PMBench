@@ -10,7 +10,7 @@
 - constant_tsc：含义是以固定的频率跳动，与CPU当前的频率无关。
 - nonstop_tsc：进入C-State也不会停止跳动。
 
-基于这2个特性组合，称为 **[invariant tsc](https://zhida.zhihu.com/search?content_id=185280361&content_type=Article&match_order=1&q=invariant+tsc&zhida_source=entity)**，即tsc是以理想中的恒定频率跳动。至于SMP架构下同步问题，由内核来探测判定。
+基于这2个特性组合，称为 **[invariant tsc](https://zhida.zhihu.com/search?content_id=185280361&content_type=Article&match_order=1&q=invariant+tsc&zhida_source=entity)**，即tsc是以理想中的恒定频率跳动，但具体以哪种频率跳动，不同的机器上该频率值往往不同。至于SMP架构下同步问题，由内核来探测判定。
 
 二、TSC频率获取
 

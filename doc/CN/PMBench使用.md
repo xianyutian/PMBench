@@ -2,7 +2,7 @@
 
 ## 一、前置依赖与快速运行
 
-1、在Intel平台上运行需要下载**Intel-PCM**工具并编译，并修改 submit_main.job文件measure_bandwidth()函数中的运行命令行，把路径改成自己的
+1、在Intel平台上运行需要下载**Intel-PCM**工具并编译，并修改 runner.sh和submit_main.job文件measure_bandwidth()函数中的运行命令行，把路径改成自己的
 
 ```bash
 timeout 9s numactl -C 0 /home/lt/pcm-202307/build/bin/pcm-memory 5  >>${BW_TOOL_OUTPUT_FILE} 2>&1
@@ -24,7 +24,6 @@ nohup sudo ./runner.sh > runner20251231.log 2>&1 &
 
 - rw_latency_metrics.csv: 每个读比例下计算出来的延迟指标结果，包括light-load latency, heavy-load latency, light-load tail latency, heavy-load tail latency
 
-
 5、中途停止：如果是用sudo kill pid的形式，没什么问题；如果是直接在命令行运行并且用ctrl+c退出的话，一般需要使用命令来把流量生成器关掉。否则它会一直生成内存访问流量。
 
 ```bash
@@ -36,18 +35,18 @@ sudo pkill stream_mpi
 配置文件在config/sapphireRapids_CXL.toml，许多参数是遗留问题，不是很重要。主要的参数有：
 
 - **cpu-freq**: CPU频率。用于计算延迟，这个值比较重要，在不同机器上往往有不同值。Intel至强第四代的频率可以查找链接[先前产品为 Sapphire Rapids](https://www.intel.cn/content/www/cn/zh/ark/products/codename/126212/products-formerly-sapphire-rapids.html)，取“处理器基本频率”值。关于这个参数的详细介绍见[cpu-freq介绍](cpu-freq简介.md)。
-- task-type: 任务类型。一般就使用"bw-lat"绘制带宽-延迟和带宽-尾延迟曲线。工具扩展了几种可能有用的任务类型，具体见task-type介绍.md。
+- task-type: 任务类型。一般就使用"bw-lat"绘制带宽-延迟和带宽-尾延迟曲线。工具扩展了几种可能有用的任务类型，具体见[使用示例](使用示例.md)。
 - **stream-core-list**：指定发出内存访问命令的core。建议18个线程以上，不然观察不到延迟非线性上升。
 - **ptrchase-core**：指定运行指针追逐（延迟测量）的core，注意不要和stream-core-list有重叠
 - **mem-bind-numa**：指定内存访问的numa节点
 - **stream-pauses**：指定负载，表示每6条访存指令之间插入的空指令数量。该参数越大则内存系统负载越轻。
-- rwratio-min、rwratio-max、**rwratio-step**：读指令占比的最小值，最大值和读指令变化的step；sequence访存模式下rwratio只能是偶数，奇数会失效
+- **rwratio-min、rwratio-max、rwratio-step**：读指令占比的最小值，最大值和读指令变化的step；sequence访存模式下rwratio只能是偶数，奇数会失效
 - **stream-write-mode**：用哪种写操作去混合。0表示store，1表示nt-store
-- **stream-access-mode**：指定发出的访存模式。有4种，0-3分别表示sequence, pseudo-random, fully-random, stride
-- stream-random-range：当访存模式为pseudo-random或fully-random时，该参数指定了每次随机访问的窗口大小(byte)。每次在一个窗口内随机访问很多次后，会往后移动窗口，直到数组结束开启新一轮的循环。默认设置为100个数组元素（一个元素64字节）。
-- stream-stride-length：当访存模式为stride时，指定每个访问后的跨步长度(byte)。由于一次内存访问是64btye，因而stride=64时相当于sequence模式。
+- **stream-access-mode**：指定发出的访存模式。有4种，0-3分别表示`sequence`, `pseudo-random`, `fully-random`, `stride`
+- stream-random-range：当访存模式为`pseudo-random`或`fully-random`时，该参数指定了每次随机访问的窗口大小(byte)。每次在一个窗口内随机访问很多次后，会往后移动窗口，直到数组结束开启新一轮的循环。默认设置为100个数组元素（一个元素64字节）。
+- stream-stride-length：当访存模式为`stride`时，指定每个访问后的跨步长度(byte)。由于一次内存访问是64btye，因而stride=64时相当于`sequence`模式。
 - bw-meas-reps：每次运行（对应曲线上一个点）测量的带宽次数
-- lat-meas-reps：每次运行（对应曲线上一个点）测量的延迟次数；修改了之后就只取1，不然在数据处理部分会有一点问题。
+- lat-meas-reps：每次运行（对应曲线上一个点）测量的延迟次数
 - ptrchase-num-instructions：一次延迟测量中，发出的内存访问指令总数
 - ptrchase-interval：每多少个访问指令为一组；由于要统计尾延迟，因而这个值不要太大，否则会被中和；如果太小又不是很稳定，在CPU频率为2GHz下设成8比较合适
 - ptrchase-array-size：指针追逐的数组大小；该值必须大于4倍的LLC以避免缓存命中。
