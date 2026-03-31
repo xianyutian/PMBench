@@ -107,7 +107,7 @@
 // 640000000
 // 52428800=400MB
 #ifndef STREAM_ARRAY_SIZE
-#   define STREAM_ARRAY_SIZE	52428800
+#   define STREAM_ARRAY_SIZE	26214400
 #endif
 
 # define HLINE "-------------------------------------------------------------\n"
@@ -1084,7 +1084,7 @@ int main(int argc, char *argv[])
     // Dynamically allocate the three arrays using "posix_memalign()"
     printf("array_elements: %ld\n", array_elements);
 
-    array_bytes = array_elements * sizeof(STREAM_TYPE) + MAX(rand_range*2, (stride_length+1)*access_size);       // extra bytes to invoid overflow
+    array_bytes = array_elements * sizeof(STREAM_TYPE) + MAX(rand_range*2, 100*(stride_length+1)*access_size);       // extra bytes to invoid overflow
     k = posix_memalign((void **)&a, ARRAY_ALIGNMENT, array_bytes);
     if (k != 0)
     {
